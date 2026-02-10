@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지질 시대 화석 매칭 게임</title>
+    <!-- 디자인 적용을 위한 Tailwind CSS 라이브러리 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 아이콘 로드 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap');
+        body { font-family: 'Pretendard', sans-serif; }
+        .scale-up-center { animation: scale-up-center 0.4s cubic-bezier(0.39, 0.575, 0.565, 1) both; }
+        @keyframes scale-up-center {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+    <div id="root"></div>
+
+    <!-- React 및 Babel 로드 (브라우저에서 바로 실행하기 위함) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Lucide 아이콘 컴포넌트 래퍼
+        const Icon = ({ name, size = 20 }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, []);
+            return <i data-lucide={name} style={{ width: size, height: size }}></i>;
+        };
+
+        const App = () => {
+            const eras = [
+                { id: 'precambrian', name: '선캄브리아 시대', color: 'bg-slate-100 border-slate-300 text-slate-700', headerColor: 'bg-slate-600' },
+                { id: 'paleozoic', name: '고생대', color: 'bg-amber-50 border-amber-300 text-amber-800', headerColor: 'bg-amber-600' },
+                { id: 'mesozoic', name: '중생대', color: 'bg-emerald-50 border-emerald-300 text-emerald-800', headerColor: 'bg-emerald-600' },
+                { id: 'cenozoic', name: '신생대', color: 'bg-sky-50 border-sky-300 text-sky-800', headerColor: 'bg-sky-600' }
+            ];
+
+            const initialFossils = [
+                { id: 1, name: '스트로마톨라이트', era: 'precambrian', iconName: 'mountain' },
+                { id: 2, name: '에디아카라 동물군', era: 'precambrian', iconName: 'bug' },
+                { id: 3, name: '삼엽충', era: 'paleozoic', iconName: 'bug' },
+                { id: 4, name: '양치식물(고사리)', era: 'paleozoic', iconName: 'leaf' },
+                { id: 5, name: '암모나이트', era: 'mesozoic', iconName: 'snail' },
+                { id: 6, name: '공룡', era: 'mesozoic', iconName: 'bone' },
+                { id: 7, name: '겉씨식물(은행/소나무)', era: 'mesozoic', iconName: 'tree-deciduous' },
+                { id: 8, name: '화폐석', era: 'cenozoic', iconName: 'circle-dot' },
+                { id: 9, name: '매머드', era: 'cenozoic', iconName: 'trophy' },
+                { id: 10, name: '속씨식물(단풍/참나무)', era: 'cenozoic', iconName: 'flower' },
+            ];
+
+            const [items, setItems] = useState([...initialFossils].sort(() => Math.random() - 0.5));
+            const [placements, setPlacements] = useState({ precambrian: [], paleozoic: [], mesozoic: [], cenozoic: [] });
+            const [selectedItem, setSelectedItem] = useState(null);
+            const [gameStatus, setGameStatus] = useState('playing');
+            const [score, setScore] = useState(0);
+
+            const handleItemClick = (item, source, sourceEraId = null) => {
+                if (gameStatus === 'checked') return;
+                if (selectedItem?.id === item.id) setSelectedItem(null);
+                else setSelectedItem({ ...item, source, sourceEraId });
+            };
+
+            const handleZoneClick = (targetEraId) => {
+                if (gameStatus === 'checked' || !selectedItem) return;
+                if (selectedItem.source === 'pool') {
+                    setItems(items.filter(i => i.id !== selectedItem.id));
+                } else {
+                    setPlacements(prev => ({
+                        ...prev,
+                        [selectedItem.sourceEraId]: prev[selectedItem.sourceEraId].filter(i => i.id !== selectedItem.id)
+                    }));
+                }
+                setPlacements(prev => ({
+                    ...prev,
+                    [targetEraId]: [...prev[targetEraId], { ...selectedItem, currentEra: targetEraId }]
+                }));
+                setSelectedItem(null);
+            };
+
+            const handleReturnToPool = () => {
+                if (gameStatus === 'checked' || !selectedItem || selectedItem.source === 'pool') return;
+                setPlacements(prev => ({
+                    ...prev,
+                    [selectedItem.sourceEraId]: prev[selectedItem.sourceEraId].filter(i => i.id !== selectedItem.id)
+                }));
+                setItems([...items, { ...selectedItem, source: 'pool' }]);
+                setSelectedItem(null);
+            };
+
+            const checkAnswers = () => {
+                let currentScore = 0;
+                eras.forEach(era => {
+                    placements[era.id].forEach(item => { if (item.era === era.id) currentScore++; });
+                });
+                setScore(currentScore);
+                setGameStatus('checked');
+            };
+
+            const resetGame = () => {
+                setItems([...initialFossils].sort(() => Math.random() - 0.5));
+                setPlacements({ precambrian: [], paleozoic: [], mesozoic: [], cenozoic: [] });
+                setSelectedItem(null);
+                setGameStatus('playing');
+                setScore(0);
+            };
+
+            return (
+                <div className="p-4 max-w-6xl mx-auto relative min-h-screen">
+                    <header className="mb-6 text-center mt-4">
+                        <h1 className="text-4xl font-black text-slate-800 mb-2 flex items-center justify-center gap-3">
+                            지질 시대 화석 매칭
+                        </h1>
+                        <p className="text-slate-500 font-medium">화석 카드를 선택하여 알맞은 시대로 이동시키세요.</p>
+                    </header>
+
+                    <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                        <div className="flex items-center gap-6">
+                            <div className="px-4 py-2 bg-blue-50 rounded-full text-blue-700 font-bold">
+                                남은 화석: {items.length}
+                            </div>
+                            {gameStatus === 'checked' && (
+                                <div className="text-2xl font-black text-green-600">
+                                    최종 점수: {score} / {initialFossils.length}
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex gap-2">
+                            {gameStatus === 'playing' ? (
+                                <button onClick={checkAnswers} disabled={items.length > 0} className={`px-8 py-3 rounded-xl font-bold transition-all ${items.length > 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg'}`}>
+                                    정답 확인
+                                </button>
+                            ) : (
+                                <button onClick={resetGame} className="flex items-center gap-2 px-8 py-3 rounded-xl font-bold bg-green-600 text-white hover:bg-green-700 shadow-lg">
+                                    다시 시작
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div 
+                        className={`bg-white p-6 rounded-3xl shadow-sm border-2 mb-8 min-h-[140px] transition-all duration-300 ${selectedItem && selectedItem.source !== 'pool' ? 'border-dashed border-blue-400 bg-blue-50/50' : 'border-transparent'}`}
+                        onClick={() => { if(selectedItem && selectedItem.source !== 'pool') handleReturnToPool(); }}
+                    >
+                        <div className="flex flex-wrap gap-3 justify-center">
+                            {items.map((item) => (
+                                <button
+                                    key={item.id}
+                                    onClick={(e) => { e.stopPropagation(); handleItemClick(item, 'pool'); }}
+                                    className={`flex items-center gap-3 px-5 py-4 rounded-2xl border-2 font-bold transition-all ${selectedItem?.id === item.id ? 'border-blue-500 bg-blue-600 text-white shadow-xl -translate-y-1' : 'border-slate-100 bg-slate-50 text-slate-600 hover:border-blue-200 hover:bg-white'}`}
+                                >
+                                    <Icon name={item.iconName} /> {item.name}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                        {eras.map((era) => (
+                            <div 
+                                key={era.id}
+                                onClick={() => handleZoneClick(era.id)}
+                                className={`flex flex-col rounded-3xl overflow-hidden transition-all h-[350px] ${era.color} border-2 ${selectedItem && gameStatus === 'playing' ? 'hover:scale-[1.02] cursor-pointer ring-offset-2 hover:ring-2 hover:ring-blue-300' : ''}`}
+                            >
+                                <div className={`${era.headerColor} p-4 text-white text-center`}>
+                                    <h3 className="text-xl font-black">{era.name}</h3>
+                                </div>
+                                <div className="flex-1 p-4 flex flex-col gap-3 overflow-y-auto">
+                                    {placements[era.id].map((item) => (
+                                        <div
+                                            key={item.id}
+                                            onClick={(e) => { e.stopPropagation(); handleItemClick(item, 'zone', era.id); }}
+                                            className={`group relative p-3 rounded-2xl border-2 bg-white shadow-sm transition-all ${selectedItem?.id === item.id ? 'border-blue-500 ring-4 ring-blue-100' : 'border-transparent hover:border-white/50 cursor-pointer'}`}
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className="flex items-center gap-2 font-bold text-slate-700">
+                                                    <Icon name={item.iconName} /> {item.name}
+                                                </span>
+                                                {gameStatus === 'checked' && (
+                                                    item.era === era.id ? 
+                                                    <span className="text-green-500 font-bold">✔</span> : 
+                                                    <span className="text-red-500 font-bold">✘</span>
+                                                )}
+                                            </div>
+                                            {gameStatus === 'checked' && item.era !== era.id && (
+                                                <div className="text-[10px] text-red-500 mt-1 font-bold">정답: {eras.find(e => e.id === item.era).name}</div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {gameStatus === 'checked' && score === initialFossils.length && (
+                        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+                            <div className="bg-white rounded-[40px] p-10 max-w-sm w-full text-center shadow-2xl scale-up-center">
+                                <h2 className="text-3xl font-black text-slate-800 mb-2">지질 시대 박사!</h2>
+                                <p className="text-slate-500 mb-8 leading-relaxed">모든 화석을 완벽하게 분류했습니다.<br/>지질 시대를 마스터하셨네요!</p>
+                                <button onClick={resetGame} className="w-full py-4 rounded-2xl bg-blue-600 text-white font-black text-xl hover:bg-blue-700 shadow-xl transition-all active:scale-95">다시 하기</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
